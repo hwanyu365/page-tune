@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(./gradlew:*)",
+      "Bash(./gradlew -p buildSrc test)",
+      "Bash(./gradlew lintDebug testDebugUnitTest assembleDebug assembleDebugAndroidTest)",
       "Bash(sh .claude/hooks/verify.sh)",
       "Bash(git status:*)",
       "Bash(git diff:*)",

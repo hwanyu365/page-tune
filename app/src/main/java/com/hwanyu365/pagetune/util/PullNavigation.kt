@@ -25,6 +25,7 @@ object PullNavigation {
     const val THRESHOLD_DP = 72f
     const val CANCEL_DP = 16f
     const val HOLD_MS = 300L
+    const val STILL_DP = 24f
 
     // 손가락을 댈 때 이미 끝이어야 한다 → 관성으로 끝에 닿은 채 이어지는 당기기는 후보가 없다.
     fun onDown(x: Float, y: Float, atTop: Boolean, atBottom: Boolean, topEnabled: Boolean, bottomEnabled: Boolean) =
@@ -54,9 +55,10 @@ object PullNavigation {
             distance = distance,
             peak = max(state.peak, distance),
         )
-        // 문턱 위에서도 8dp 넘게 움직이면 멈춘 것이 아니다 → 멈춘 지점에서 시간을 다시 센다.
-        val still = state.armedAtMs != null && abs(distance - state.armedAtDistance) <= SLOP_DP
+        // 누르고 있는 손가락은 조금씩 밀린다 → 멈춤 폭을 넉넉히 두고, 준비된 뒤에는 더 당겨도 풀지 않는다.
+        val still = state.armedAtMs != null && abs(distance - state.armedAtDistance) <= STILL_DP
         return when {
+            isReady(state, nowMs) -> next
             distance < THRESHOLD_DP -> next.copy(armedAtMs = null)
             still -> next
             else -> next.copy(armedAtMs = nowMs, armedAtDistance = distance)

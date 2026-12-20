@@ -36,10 +36,39 @@ class PullNavigationTest {
     }
 
     @Test
-    fun `TC#160 문턱 위에서 8dp 이내로만 움직이면 멈춘 것으로 센다`() {
-        val s = down(atTop = true).move(100f, t = 0).move(160f, t = 200).move(168f, t = 400)
+    fun `TC#160 문턱 위에서 24dp 이내로 움직이면 멈춘 것으로 센다`() {
+        val s = down(atTop = true).move(100f, t = 0).move(124f, t = 200)
+        assertNull(s.up(299))
+        assertEquals(PullSide.TOP, s.up(300))
+    }
+
+    @Test
+    fun `TC#160 문턱 위에서 24dp 넘게 움직이면 시간을 새로 센다`() {
+        val s = down(atTop = true).move(100f, t = 0).move(125f, t = 200)
         assertNull(s.up(499))
         assertEquals(PullSide.TOP, s.up(500))
+    }
+
+    @Test
+    fun `TC#160 40dp per s 로 계속 당겨도 0_3초 뒤 준비다`() {
+        var s = down(atBottom = true).move(-72f, t = 0)
+        for (t in 16L..320L step 16) s = s.move(-72f - 40f * t / 1000, t = t)
+        assertEquals(PullSide.BOTTOM, s.up(320))
+    }
+
+    @Test
+    fun `TC#160 준비 뒤 더 당겨도 준비가 유지된다`() {
+        assertEquals(PullSide.TOP, down(atTop = true).move(100f, t = 0).move(160f, t = 350).up(350))
+    }
+
+    @Test
+    fun `TC#160 준비 뒤 16dp 미만 되돌려 문턱 아래가 돼도 준비가 유지된다`() {
+        assertEquals(PullSide.TOP, down(atTop = true).move(75f, t = 0).move(65f, t = 350).up(350))
+    }
+
+    @Test
+    fun `TC#160 준비 뒤에도 16dp 되돌리면 취소된다`() {
+        assertNull(down(atTop = true).move(100f, t = 0).move(160f, t = 350).move(144f, t = 400).up(1000))
     }
 
     @Test

@@ -103,7 +103,7 @@ fun WebView.js(script: String): String {
     return result
 }
 
-// 아래로 스크롤하는 동안 핸들은 숨는다 → 보이는 순간 누르면 터치가 들어가기 전에 다시 숨을 수 있어, 잠시 보인 채로 머문 뒤에 누른다.
+// 아래로 스크롤하면 핸들은 위로 스크롤할 때까지 숨는다 → 보이는 순간 누르면 터치가 들어가기 전에 다시 숨을 수 있어, 잠시 보인 채로 머문 뒤에 누른다.
 fun tapQuickHandle() {
     var visibleSince = 0L
     waitUntil(timeoutMs = 10_000) {

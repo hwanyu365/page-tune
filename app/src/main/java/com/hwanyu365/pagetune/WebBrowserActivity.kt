@@ -70,11 +70,7 @@ class WebBrowserActivity : AppCompatActivity() {
         wakeHandle()
     }
     private val dimHandle = Runnable { binding.btnQuickHandle.alpha = HANDLE_DIM_ALPHA }
-    private val showHandle = Runnable {
-        handler.removeCallbacks(dimHandle)
-        binding.btnQuickHandle.alpha = HANDLE_DIM_ALPHA
-        binding.btnQuickHandle.visibility = View.VISIBLE
-    }
+    private var pageTouched = false
     private val hideStatus = Runnable { binding.tvTuneStatus.visibility = View.GONE }
     private val editLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) onTuneEdited()
@@ -144,6 +140,7 @@ class WebBrowserActivity : AppCompatActivity() {
                 super.onPageStarted(view, url, favicon)
                 atPageEnd = false
                 refreshNavButtons()
+                pageTouched = false
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -242,6 +239,8 @@ class WebBrowserActivity : AppCompatActivity() {
         binding.layoutLoadError.visibility = View.VISIBLE
         binding.pbBrowserLoading.visibility = View.GONE
         refreshNavButtons()
+        // 오류 화면은 스크롤할 수 없어, 숨은 핸들을 되살릴 방법이 없다.
+        if (binding.btnQuickHandle.visibility != View.VISIBLE) showDimHandle()
     }
 
     private fun clearLoadError() {
@@ -417,21 +416,26 @@ class WebBrowserActivity : AppCompatActivity() {
 
     private fun wakeHandle() {
         handler.removeCallbacks(dimHandle)
-        handler.removeCallbacks(showHandle)
         binding.btnQuickHandle.visibility = View.VISIBLE
         binding.btnQuickHandle.alpha = 1f
         if (binding.layoutQuickToolbar.visibility != View.VISIBLE) handler.postDelayed(dimHandle, quietMillis())
     }
 
+    private fun showDimHandle() {
+        handler.removeCallbacks(dimHandle)
+        binding.btnQuickHandle.alpha = HANDLE_DIM_ALPHA
+        binding.btnQuickHandle.visibility = View.VISIBLE
+    }
+
     // 툴바가 열린 동안에는 핸들이 툴바의 일부라 숨기지 않는다.
     private fun onHandleScroll(dy: Int) {
         if (binding.layoutQuickToolbar.visibility == View.VISIBLE || dy == 0) return
-        handler.removeCallbacks(showHandle)
         if (dy > 0) {
-            binding.btnQuickHandle.visibility = View.INVISIBLE
-            handler.postDelayed(showHandle, SCROLL_SETTLE_MILLIS)
+            // 시작 위치 규칙이 있으면 손대기 전의 아래 스크롤은 위치 이동으로 본다 → 사용자가 읽으려고 내린 것이 아니다.
+            val movingToStart = tuneEnabled && scrollAction != null && !pageTouched
+            if (!movingToStart) binding.btnQuickHandle.visibility = View.INVISIBLE
         } else if (binding.btnQuickHandle.visibility != View.VISIBLE) {
-            showHandle.run()
+            showDimHandle()
         }
     }
 
@@ -463,7 +467,6 @@ class WebBrowserActivity : AppCompatActivity() {
     private companion object {
         const val TOOLBAR_MILLIS = 4000
         const val HANDLE_DIM_ALPHA = 0.4f
-        const val SCROLL_SETTLE_MILLIS = 300L
         const val STATUS_MILLIS = 3000L
         const val END_CHECK_RETRIES = 10
         const val END_CHECK_DELAY_MS = 200L
@@ -579,6 +582,7 @@ class WebBrowserActivity : AppCompatActivity() {
     private fun setupGestureControls() {
         val hasGesture = (gestureTopAction != null || gestureBottomAction != null)
         binding.wvBrowser.setOnTouchListener { _, motionEvent ->
+            if (motionEvent.actionMasked == MotionEvent.ACTION_DOWN) pageTouched = true
             onPullTouch(motionEvent)
             mGestureDetector?.onTouchEvent(motionEvent) ?: false
         }

@@ -10,10 +10,12 @@ import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.swipeUp
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.hwanyu365.pagetune.db.PluginAction
 import org.hamcrest.Matchers.not
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,7 +33,7 @@ class QuickMenuTest {
 
     @Test
     @JvmName("tc519")
-    fun `TC#519 빠른 메뉴 핸들은 조작이 없으면 흐려지고 아래로 스크롤하는 동안 숨으며 툴바는 버튼 폭의 왼쪽 반원 띠다`() = quietHandle()
+    fun `TC#519 빠른 메뉴 핸들은 조작이 없으면 흐려지고 아래로 스크롤하면 숨어 위로 스크롤할 때까지 숨은 채며 툴바는 버튼 폭의 왼쪽 반원 띠다`() = quietHandle()
 
     private val longPage = """
         <html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -73,13 +75,11 @@ class QuickMenuTest {
             var hiddenWhileScrolling = false
             scrollDown(web, 1_500) { if (onMain { handleState() }.visibility != View.VISIBLE) hiddenWhileScrolling = true }
             assertTrue("아래로 스크롤하는 동안 핸들이 숨지 않음", hiddenWhileScrolling)
-            eventually(timeoutMs = 2_000) { assertEquals("스크롤이 멈춰도 핸들이 다시 보이지 않음", View.VISIBLE, onMain { handleState() }.visibility) }
-            assertEquals("다시 보인 핸들이 흐리지 않음", DIM, onMain { handleState() }.alpha)
-
-            scrollDown(web, 600) {}
-            assertTrue(onMain { handleState() }.visibility != View.VISIBLE)
+            SystemClock.sleep(1_000)
+            assertTrue("스크롤이 멈추자 핸들이 다시 보임", onMain { handleState() }.visibility != View.VISIBLE)
             web.js("window.scrollBy(0, -200)")
             eventually(timeoutMs = 150) { assertEquals("위로 스크롤해도 핸들이 보이지 않음", View.VISIBLE, onMain { handleState() }.visibility) }
+            assertEquals("다시 보인 핸들이 흐리지 않음", DIM, onMain { handleState() }.alpha)
 
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
@@ -88,8 +88,33 @@ class QuickMenuTest {
             SystemClock.sleep(300)
             assertEquals("보이던 핸들이 위로 스크롤하자 흐려짐", 1f, onMain { handleState() }.alpha)
             scrollDown(web, 600) {}
+            web.js("window.scrollBy(0, -100)")
             eventually(timeoutMs = 2_000) { assertEquals(View.VISIBLE, onMain { handleState() }.visibility) }
             assertEquals("진하던 핸들이 스크롤 뒤 흐리게 나타나지 않음", DIM, onMain { handleState() }.alpha)
+
+            scrollDown(web, 600) {}
+            assertTrue(onMain { handleState() }.visibility != View.VISIBLE)
+            web.js("location.href = '/next'")
+            eventually { assertEquals("\"/next\"", web.js("location.pathname")) }
+            eventually(timeoutMs = 2_000) { assertEquals("새 페이지에서 핸들이 보이지 않음", View.VISIBLE, onMain { handleState() }.visibility) }
+        }
+    }
+
+    @Test
+    @JvmName("tc519StartPosition")
+    fun `TC#519 시작 위치로 옮기는 스크롤은 손대기 전까지 핸들을 숨기지 않는다`() = startPosition()
+
+    private fun startPosition() = LocalPage(longPage).use { server ->
+        val tune = addTune("Start", listOf(PluginAction(pluginId = 0, actionType = "scroll", targetSelector = """{"y":3000}""")))
+        val pageId = addWebPage("Page", server.url, tune)
+        ActivityScenario.launch<WebBrowserActivity>(Intent(targetContext, WebBrowserActivity::class.java).putExtra("webpage_id", pageId)).use {
+            val web = webView(R.id.wv_browser)
+            eventually { assertEquals("3000", web.js("Math.round(window.pageYOffset)")) }
+            SystemClock.sleep(1_000)
+            assertEquals("시작 위치로 옮기자 핸들이 숨음", View.VISIBLE, onMain { handleState() }.visibility)
+
+            onView(withId(R.id.wv_browser)).perform(swipeUp())
+            eventually(timeoutMs = 2_000) { assertTrue("손으로 내려도 핸들이 숨지 않음", onMain { handleState() }.visibility != View.VISIBLE) }
         }
     }
 

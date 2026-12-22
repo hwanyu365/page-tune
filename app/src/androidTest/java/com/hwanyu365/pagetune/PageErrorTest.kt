@@ -146,6 +146,34 @@ class PageErrorTest {
         }
     }
 
+    @Test
+    @JvmName("tc519ErrorScreen")
+    fun `TC#519 오류 화면이 뜨면 숨은 빠른 메뉴 핸들이 다시 보인다`() = handleOnError()
+
+    private fun handleOnError() {
+        val tls = selfSignedTls()
+        try {
+            LocalPage(page("secret"), tls = tls, host = "localhost").use { secure ->
+                LocalPage(page("<div style=\"height:20000px\"></div>"), routes = mapOf("/go" to Reply(302, "", mapOf("Location" to secure.url)))).use { start ->
+                    openViewer(addWebPage("Long", start.url)).use {
+                        val web = webView(R.id.wv_browser)
+                        fun handle() = onMain { resumedActivity().findViewById<android.view.View>(R.id.btn_quick_handle).visibility }
+                        eventually { assertEquals("\"complete\"", web.js("document.body ? document.readyState : ''")) }
+                        eventually {
+                            web.js("window.scrollBy(0, 300)")
+                            assertEquals(android.view.View.INVISIBLE, handle())
+                        }
+                        web.js("location.href = '/go'")
+                        errorShown(R.string.load_error_secure_title)
+                        eventually(timeoutMs = 2_000) { assertEquals("오류 화면에서 핸들이 숨어 있음", android.view.View.VISIBLE, handle()) }
+                    }
+                }
+            }
+        } finally {
+            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(TLS_ALIAS)
+        }
+    }
+
     private fun buttonsIn(group: android.view.ViewGroup): List<Button> = (0 until group.childCount).flatMap {
         when (val child = group.getChildAt(it)) {
             is Button -> listOf(child)
